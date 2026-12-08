@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ImVid-DLingIt</title>
+<style>
+  :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+  body { margin: 12px; }
+  img { width: 100%; border-radius: 6px; }
+  h1 { font-size: 15px; margin: 8px 0 4px; }
+  fieldset { border: 0; padding: 0; margin: 12px 0; display: flex; gap: 16px; }
+  select, button { font: inherit; }
+  button.main { width: 100%; padding: 8px; margin-top: 12px; cursor: pointer; }
+  .muted { opacity: .7; font-size: 12px; word-break: break-all; }
+  .job { margin-top: 10px; padding: 8px; border: 1px solid #8884; border-radius: 6px; word-break: break-word; }
+  .job progress { width: 100%; }
+</style>
+</head>
+<body>
+  <img id="thumb" alt="" hidden>
+  <h1 id="title">Loading...</h1>
+  <div id="url" class="muted"></div>
+  <fieldset>
+    <legend hidden>Format</legend>
+    <label><input type="radio" name="mode" value="mp4" checked> MP4 (video)</label>
+    <label><input type="radio" name="mode" value="mp3"> MP3 (audio)</label>
+  </fieldset>
+  <label id="qualityRow">Quality <select id="quality"></select></label>
+  <button id="go" class="main" disabled>Download</button>
+  <div id="jobs"></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

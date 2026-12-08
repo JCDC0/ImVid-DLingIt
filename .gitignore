@@ -1,0 +1,4 @@
+__pycache__/
+host/host.bat
+host/com.imvid.dlingit.json
+*.pem
