@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "host"))
 import host  # noqa: E402
 
 VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
 
 
 def call_host(msg):
@@ -32,6 +33,13 @@ class HostTest(unittest.TestCase):
         self.assertEqual(mp4["merge_output_format"], "mp4")
         self.assertEqual(host.options("mp4", None)["format_sort"][0], "res")
 
+    def test_sniffed_stream_options(self):
+        o = host.options("mp4", None, "out", "100% <Clip>: A/B", {"Referer": "https://a.example/v", "Cookie": "x"})
+        self.assertEqual(o["http_headers"], {"Referer": "https://a.example/v"})
+        self.assertIn("100%% ", o["outtmpl"])
+        self.assertTrue(o["outtmpl"].endswith(" %(epoch)s.%(ext)s"))
+        self.assertNotIn("/B", o["outtmpl"].replace("\\", "/").split("out")[-1][1:])
+
     def test_error_is_framed(self):
         reply = call_host({"action": "info", "url": "not a url"})
         self.assertEqual(reply["type"], "error")
@@ -47,6 +55,16 @@ class HostTest(unittest.TestCase):
                 done = host.download({"url": VIDEO, "mode": mode, "height": 240}, d)
                 self.assertTrue(done["file"].endswith(ext), done)
                 self.assertGreater(Path(done["file"]).stat().st_size, 10_000)
+
+    @unittest.skipUnless(os.environ.get("NET"), "network test")
+    def test_sniffed_hls_stream(self):
+        host.send = lambda m: None
+        with tempfile.TemporaryDirectory() as d:
+            msg = {"url": HLS, "mode": "mp4", "height": 240, "title": "Sample page",
+                   "headers": {"Referer": "https://example.com/watch"}}
+            done = host.download(msg, d)
+            self.assertTrue(Path(done["file"]).name.startswith("Sample page "), done)
+            self.assertTrue(done["file"].endswith(".mp4"), done)
 
 
 if __name__ == "__main__":

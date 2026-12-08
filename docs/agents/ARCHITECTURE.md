@@ -6,9 +6,15 @@ Brave (Chromium MV3) side-panel extension plus a Python native messaging host th
 
 - `extension/manifest.json`: MV3 manifest. The `key` field pins the extension ID to
   `fbhmljkaabibakklciadmkjkbmpghdmc`; `host/install.py` allows only that ID. Change both together.
-- `extension/background.js`: opens the side panel on toolbar click.
+- `extension/background.js`: opens the side panel on toolbar click and watches `webRequest`
+  responses in every tab. Hits go to `chrome.storage.session` under `tab:<id>` (max 30, cleared on
+  navigation and tab close).
+- `extension/detect.js`: `classify(url, headers)` decides what counts as media: manifests by path
+  or content type, and whole audio and video files of 1 MB or more. It drops segments, previews
+  and YouTube `googlevideo` chunks.
 - `extension/sidepanel.html`, `sidepanel.js`: reads the active tab URL, asks the host for info
-  (`sendNativeMessage`), and runs each download on its own `connectNative` port.
+  (`sendNativeMessage`), lists the tab's detected media, and runs each download on its own
+  `connectNative` port. Detected items also send the page title and `Referer`/`User-Agent`.
 - `host/host.py`: one request per launch. `info` returns title, thumbnail and video heights.
   `download` streams `progress`, `status`, then `done` or `error`. stdout is the message pipe, so
   `main()` points `sys.stdout` at stderr before yt-dlp runs.
@@ -17,7 +23,8 @@ Brave (Chromium MV3) side-panel extension plus a Python native messaging host th
 
 ## Commands
 
-- Test: `python -m unittest discover tests` (set `NET=1` for a real YouTube download test)
+- Test: `python -m unittest discover tests` (set `NET=1` for real YouTube and HLS downloads) and
+  `node --test tests/detect.test.mjs`
 - Syntax check: `node --check extension/sidepanel.js`
 - Manual: `python host/install.py`, then Load unpacked `extension/` in `brave://extensions`
 
@@ -31,4 +38,6 @@ Brave (Chromium MV3) side-panel extension plus a Python native messaging host th
 
 - Downloads stop when the side panel closes (ports live in the panel, not the service worker).
 - Windows only: `install.py` uses the registry. macOS and Linux need a manifest file instead.
-- Not verified by eye in Brave from an agent session; the host is covered by tests.
+- Not verified by eye in Brave from an agent session; the host and `classify` are covered by tests.
+- Sniffed downloads send no cookies, so streams that need the site login can fail.
+- DRM-protected streams (Netflix, Spotify music) are out of scope and yt-dlp refuses them.

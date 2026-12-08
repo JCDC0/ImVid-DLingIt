@@ -35,9 +35,15 @@ a small Python host on your PC through native messaging. The host runs
 
 ## Use
 
-Open a video page. The panel shows its title and thumbnail. Pick MP4 and a quality, or MP3, then
-click **Download**. Progress shows in the panel. You can switch tabs and start more downloads while
-one runs. Closing the panel cancels running downloads.
+Open a video page. If yt-dlp knows the site, the panel shows its title and thumbnail. Pick MP4 and
+a quality, or MP3, then click **Download page video**.
+
+For other sites, play the video. The extension watches what the player loads and lists the
+streams under **Detected media** (HLS/DASH playlists and whole video or audio files). Click
+**Download** next to one. The MP4/MP3 choice and quality apply to these too. When the player
+switches quality, the stream it switched to shows up as a new entry.
+
+Progress shows in the panel. You can switch tabs and start more downloads while one runs. Closing the panel cancels running downloads.
 
 Keep yt-dlp current, since sites change often:
 

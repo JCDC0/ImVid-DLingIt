@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import yt_dlp
+from yt_dlp.utils import sanitize_filename
 
 DOWNLOADS = Path.home() / "Downloads"
 BASE = {
@@ -50,8 +51,13 @@ def info(url):
     }
 
 
-def options(mode, height, out_dir=DOWNLOADS):
-    o = {**BASE, "outtmpl": str(Path(out_dir) / "%(title).150B [%(id)s].%(ext)s")}
+def options(mode, height, out_dir=DOWNLOADS, title=None, headers=None):
+    # Sniffed stream URLs have no usable title, so the page title names the file; epoch keeps names unique.
+    name = sanitize_filename(title)[:150].replace("%", "%%") + " %(epoch)s" if title else "%(title).150B [%(id)s]"
+    o = {**BASE, "outtmpl": str(Path(out_dir) / f"{name}.%(ext)s")}
+    headers = {k: v for k, v in (headers or {}).items() if k in ("Referer", "User-Agent")}
+    if headers:
+        o["http_headers"] = headers
     if mode == "mp3":
         o["format"] = "ba/b"
         o["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"}]
@@ -84,7 +90,7 @@ def download(msg, out_dir=DOWNLOADS):
         if d["status"] == "started":
             send({"type": "status", "text": f"Processing ({d['postprocessor']})"})
 
-    o = options(msg.get("mode"), msg.get("height"), out_dir)
+    o = options(msg.get("mode"), msg.get("height"), out_dir, msg.get("title"), msg.get("headers"))
     o.update(progress_hooks=[progress], postprocessor_hooks=[processing], post_hooks=[saved.append])
     with yt_dlp.YoutubeDL(o) as ydl:
         ydl.download([msg["url"]])

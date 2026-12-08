@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "ImVid-DLingIt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Download the video in the current tab as MP4 or MP3 from the side panel, through yt-dlp.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA23EwPgfhNgfB9rcjzO9qzFgAOKoRr7CLZ3URn/IeyVs+8BQyTeABo2BZMqh4WGs1Rf+E04+h5GcdVbDETN10/xbBsZ7bm9RkH6reiStMxcvDkHvzgIYiNzncggTgB1wv2+Qtx3sugT6XvPd5JjfvecbYUDcEWez1aHil3KkFyxqFtKHOW6c7fHLaQZcnftz7iK1a2ySLqbtu21QuGPA/gzJQvTI4mX80OiR5yiJ85A0WTgtFthYpZs1J7FSZG//gvg7w+Cv/P5DGntnx3gefrWrsrOVqxHF1LU9WVUjRlHmMwMn+UU8WtEoPNpNrKEKhZjwRXhvlqnFUY1VSlHN2rQIDAQAB",
-  "permissions": ["sidePanel", "tabs", "nativeMessaging"],
-  "background": { "service_worker": "background.js" },
+  "permissions": ["sidePanel", "tabs", "nativeMessaging", "webRequest", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },
   "action": { "default_title": "Open ImVid-DLingIt" }
 }
