@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+- Fix 403 Forbidden on detected media: the extension now records the request headers the player
+  sent (Referer, Origin, cookies, Sec-Fetch) and the host resends them, instead of guessing the
+  page URL as Referer.
+- Hovering a detected entry outlines the player on the page that loaded it, or says it is not in
+  a player (ad, preview or preload). Each entry also shows its host name.
+- No more `.part` litter in Downloads: partial files go to `%TEMP%\ImVid-DLingIt` and only the
+  finished file moves to Downloads. Partials older than an hour are swept when a download starts.
+- Fix a crash on exit after a finished download (the cancel watcher held the stdin lock).
+
 ## 0.2.0 (2026-12-08)
 
 - Detected media: the extension watches the tab's network traffic for HLS and DASH manifests and

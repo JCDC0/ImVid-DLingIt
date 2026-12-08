@@ -20,3 +20,10 @@ export function classify(url, headers = []) {
   if (size && size < MIN_FILE_BYTES) return null;
   return { url, kind: type.split('/')[1].toUpperCase(), name, size };
 }
+
+const NOT_REPLAYED = new Set(['range', 'host', 'content-length', 'connection', 'accept-encoding', 'if-range', 'if-none-match', 'if-modified-since']);
+
+/** Turns the browser's request headers into ones yt-dlp can resend for the whole file. */
+export function replayHeaders(list = []) {
+  return Object.fromEntries(list.filter((h) => !NOT_REPLAYED.has(h.name.toLowerCase())).map((h) => [h.name, h.value]));
+}

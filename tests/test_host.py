@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,11 +35,21 @@ class HostTest(unittest.TestCase):
         self.assertEqual(host.options("mp4", None)["format_sort"][0], "res")
 
     def test_sniffed_stream_options(self):
-        o = host.options("mp4", None, "out", "100% <Clip>: A/B", {"Referer": "https://a.example/v", "Cookie": "x"})
-        self.assertEqual(o["http_headers"], {"Referer": "https://a.example/v"})
+        o = host.options("mp4", None, "out", "100% <Clip>: A/B", {"Referer": "https://a.example/v", "Origin": "https://a.example"})
+        self.assertEqual(o["http_headers"], {"Referer": "https://a.example/v", "Origin": "https://a.example"})
         self.assertIn("100%% ", o["outtmpl"])
         self.assertTrue(o["outtmpl"].endswith(" %(epoch)s.%(ext)s"))
-        self.assertNotIn("/B", o["outtmpl"].replace("\\", "/").split("out")[-1][1:])
+        self.assertNotIn("/", o["outtmpl"])
+        self.assertEqual(o["paths"], {"home": "out", "temp": str(host.PARTIAL)})
+
+    def test_sweep_removes_only_stale_partials(self):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(host, "PARTIAL", Path(d)):
+            old, fresh = Path(d, "old.mp4.part"), Path(d, "fresh.mp4.part")
+            old.write_bytes(b"x")
+            fresh.write_bytes(b"x")
+            os.utime(old, (0, 0))
+            host.sweep()
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["fresh.mp4.part"])
 
     def test_error_is_framed(self):
         reply = call_host({"action": "info", "url": "not a url"})
@@ -61,10 +72,12 @@ class HostTest(unittest.TestCase):
         host.send = lambda m: None
         with tempfile.TemporaryDirectory() as d:
             msg = {"url": HLS, "mode": "mp4", "height": 240, "title": "Sample page",
-                   "headers": {"Referer": "https://example.com/watch"}}
+                   "headers": {"Referer": "https://example.com/watch", "Origin": "https://example.com",
+                               "Cookie": "session=1", "Sec-Fetch-Mode": "cors"}}
             done = host.download(msg, d)
             self.assertTrue(Path(done["file"]).name.startswith("Sample page "), done)
             self.assertTrue(done["file"].endswith(".mp4"), done)
+            self.assertEqual([p.suffix for p in Path(d).iterdir()], [".mp4"])
 
 
 if __name__ == "__main__":

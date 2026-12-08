@@ -1,4 +1,4 @@
-import { classify } from './detect.js';
+import { classify, replayHeaders } from './detect.js';
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
@@ -14,12 +14,25 @@ function update(tabId, change) {
   });
 }
 
+// CDNs often check the exact Referer, Origin and cookies the player sent, so those are kept per request.
+const FILTER = { urls: ['<all_urls>'], types: ['media', 'xmlhttprequest', 'other'] };
+const sent = new Map();
+chrome.webRequest.onSendHeaders.addListener(
+  (d) => d.tabId >= 0 && sent.set(d.requestId, d.requestHeaders),
+  FILTER,
+  ['requestHeaders', 'extraHeaders'],
+);
+chrome.webRequest.onErrorOccurred.addListener((d) => sent.delete(d.requestId), FILTER);
 chrome.webRequest.onHeadersReceived.addListener(
   (d) => {
-    const item = d.tabId >= 0 && classify(d.url, d.responseHeaders);
-    if (item) update(d.tabId, (list) => (list.some((i) => i.url === item.url) ? list : [item, ...list].slice(0, 30)));
+    const headers = sent.get(d.requestId);
+    sent.delete(d.requestId);
+    const found = d.tabId >= 0 && classify(d.url, d.responseHeaders);
+    if (!found) return;
+    const item = { ...found, frameId: d.frameId, headers: replayHeaders(headers) };
+    update(d.tabId, (list) => (list.some((i) => i.url === item.url) ? list : [item, ...list].slice(0, 30)));
   },
-  { urls: ['<all_urls>'], types: ['media', 'xmlhttprequest', 'other'] },
+  FILTER,
   ['responseHeaders'],
 );
 chrome.webRequest.onBeforeRequest.addListener((d) => update(d.tabId, () => null), {

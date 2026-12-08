@@ -43,6 +43,10 @@ streams under **Detected media** (HLS/DASH playlists and whole video or audio fi
 **Download** next to one. The MP4/MP3 choice and quality apply to these too. When the player
 switches quality, the stream it switched to shows up as a new entry.
 
+Stream names are often random. Hover over an entry to outline the player on the page that loaded
+it. If no player lights up, the panel says so: that entry is usually an ad, a hover preview or a
+preloaded file, not the video you are watching.
+
 Progress shows in the panel. You can switch tabs and start more downloads while one runs. Closing the panel cancels running downloads.
 
 Keep yt-dlp current, since sites change often:

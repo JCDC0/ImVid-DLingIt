@@ -6,6 +6,7 @@ import json
 import os
 import struct
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -14,6 +15,8 @@ import yt_dlp
 from yt_dlp.utils import sanitize_filename
 
 DOWNLOADS = Path.home() / "Downloads"
+# Partial files (.part, .ytdl, fragments) live here, so Downloads only ever gets finished files.
+PARTIAL = Path(tempfile.gettempdir()) / "ImVid-DLingIt"
 BASE = {
     "quiet": True,
     "noprogress": True,
@@ -54,10 +57,10 @@ def info(url):
 def options(mode, height, out_dir=DOWNLOADS, title=None, headers=None):
     # Sniffed stream URLs have no usable title, so the page title names the file; epoch keeps names unique.
     name = sanitize_filename(title)[:150].replace("%", "%%") + " %(epoch)s" if title else "%(title).150B [%(id)s]"
-    o = {**BASE, "outtmpl": str(Path(out_dir) / f"{name}.%(ext)s")}
-    headers = {k: v for k, v in (headers or {}).items() if k in ("Referer", "User-Agent")}
+    o = {**BASE, "outtmpl": f"{name}.%(ext)s", "paths": {"home": str(out_dir), "temp": str(PARTIAL)}}
     if headers:
-        o["http_headers"] = headers
+        # The browser's own request headers, cookies included; yt-dlp scopes a Cookie header to the media domain.
+        o["http_headers"] = {str(k): str(v) for k, v in headers.items()}
     if mode == "mp3":
         o["format"] = "ba/b"
         o["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"}]
@@ -68,6 +71,16 @@ def options(mode, height, out_dir=DOWNLOADS, title=None, headers=None):
         o["merge_output_format"] = "mp4"
         o["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
     return o
+
+
+def sweep(max_age=3600):
+    """Deletes partial files left by cancelled or crashed downloads. Running downloads keep theirs fresh."""
+    for f in PARTIAL.glob("*"):
+        try:
+            if time.time() - f.stat().st_mtime > max_age:
+                f.unlink()
+        except OSError:
+            pass
 
 
 def download(msg, out_dir=DOWNLOADS):
@@ -97,6 +110,12 @@ def download(msg, out_dir=DOWNLOADS):
     return {"type": "done", "file": saved[-1] if saved else None}
 
 
+def exit_on_disconnect():
+    while os.read(sys.stdin.fileno(), 65536):
+        pass
+    os._exit(0)
+
+
 def main():
     global OUT
     OUT = sys.stdout.buffer
@@ -108,7 +127,9 @@ def main():
     try:
         if msg.get("action") == "download":
             # Chrome closes stdin when the panel cancels or closes; stop the download with it.
-            threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+            # Raw fd reads: the buffered stdin lock held by this thread would crash interpreter shutdown.
+            threading.Thread(target=exit_on_disconnect, daemon=True).start()
+            sweep()
             send(download(msg))
         else:
             send(info(msg["url"]))

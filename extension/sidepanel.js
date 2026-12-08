@@ -52,16 +52,57 @@ async function renderDetected(tabId) {
     ...list.map((item) => {
       const row = document.createElement('div');
       row.className = 'item';
-      row.innerHTML = '<div></div><button>Download</button>';
+      row.innerHTML = '<div><span></span><br><span class="muted"></span></div><button>Download</button>';
+      const [label, where] = row.firstChild.querySelectorAll('span');
       const size = item.size ? ` ${(item.size / 1048576).toFixed(1)} MB` : '';
-      row.firstChild.textContent = `${item.kind}${size}: ${item.name}`;
+      label.textContent = `${item.kind}${size}: ${item.name}`;
+      where.textContent = new URL(item.url).hostname;
+      row.onmouseenter = async () => {
+        const found = await highlight(item, true);
+        where.textContent = `${new URL(item.url).hostname}${found ? '' : ' (not in a player on this page: ad, preview or preload)'}`;
+      };
+      row.onmouseleave = () => highlight(item, false);
       row.lastChild.onclick = async () => {
         const tab = await chrome.tabs.get(current.tabId);
-        startJob({ url: item.url, title: current.infoTitle || tab.title, referer: current.url });
+        const headers = Object.keys(item.headers ?? {}).length
+          ? item.headers
+          : { Referer: current.url, 'User-Agent': navigator.userAgent };
+        startJob({ url: item.url, title: current.infoTitle || tab.title, headers });
       };
       return row;
     }),
   );
+}
+
+async function highlight(item, on) {
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: current.tabId, frameIds: [item.frameId ?? 0] },
+      func: markPlayer,
+      args: [item.url, /HLS|DASH/.test(item.kind), on],
+    });
+    return result.result;
+  } catch {
+    return false;
+  }
+}
+
+// Runs inside the page. Streams play through blob: URLs, so they can only be matched to a blob player.
+function markPlayer(url, isStream, on) {
+  for (const el of document.querySelectorAll('[data-imvid-mark]')) {
+    el.style.outline = el.dataset.imvidMark;
+    delete el.dataset.imvidMark;
+  }
+  if (!on) return true;
+  const media = [...document.querySelectorAll('video, audio')];
+  const el =
+    media.find((m) => m.currentSrc === url || [...m.querySelectorAll('source')].some((s) => s.src === url)) ??
+    (isStream ? media.filter((m) => m.currentSrc.startsWith('blob:')).sort((a, b) => a.paused - b.paused)[0] : null);
+  if (!el) return false;
+  el.dataset.imvidMark = el.style.outline;
+  el.style.outline = '4px solid #ff2d95';
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
 }
 
 function mode() {
@@ -75,7 +116,7 @@ function describe(m) {
   return parts.join('  ');
 }
 
-function startJob({ url, title, referer }) {
+function startJob({ url, title, headers }) {
   const job = document.createElement('div');
   job.className = 'job';
   job.innerHTML = '<div></div><progress max="100"></progress><div class="muted"></div><button>Cancel</button>';
@@ -114,8 +155,8 @@ function startJob({ url, title, referer }) {
     url,
     mode: mode(),
     height: Number($('quality').value) || null,
-    // Sniffed stream URLs carry no page title, and many CDNs refuse requests without the page as Referer.
-    ...(referer && { title, headers: { Referer: referer, 'User-Agent': navigator.userAgent } }),
+    // Sniffed stream URLs carry no page title, and CDNs refuse requests that lack the player's own headers.
+    ...(headers && { title, headers }),
   });
 }
 

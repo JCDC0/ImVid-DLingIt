@@ -25,3 +25,9 @@ test('segments, previews, pages and YouTube chunks are ignored', () => {
   assert.equal(classify('https://cdn.example/preview.mp4', h({ 'content-type': 'video/mp4', 'content-length': '300000' })), null);
   assert.equal(classify('https://site.example/watch/1', h({ 'content-type': 'text/html' })), null);
 });
+
+test('replayed headers keep identity and cookies but drop range and transport headers', async () => {
+  const { replayHeaders } = await import('../extension/detect.js');
+  const got = replayHeaders(h({ Referer: 'https://player.example/e/1', Cookie: 'a=1', Origin: 'https://player.example', Range: 'bytes=0-', 'Accept-Encoding': 'br', Host: 'cdn.example' }));
+  assert.deepEqual(got, { Referer: 'https://player.example/e/1', Cookie: 'a=1', Origin: 'https://player.example' });
+});
